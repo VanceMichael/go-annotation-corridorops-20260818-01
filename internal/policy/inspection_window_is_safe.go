@@ -20,18 +20,17 @@ func EvaluateInspectionWindowIsSafe(ctx Context) (Result, error) {
 	if ctx.Confidence < confidenceFloor {
 		return deny("forecast_uncertain", "forecast confidence is below the operating threshold"), nil
 	}
-	legacyExceeded := false
-	legacyReason := ""
-	if ctx.GasPPM > 90 {
-		legacyExceeded = true
-		legacyReason = "wind"
-	} else if ctx.WaterLevelCM > 300 {
-		legacyExceeded = true
-		legacyReason = "wave"
+	limits := map[string]int{"wind": 70, "wave": 250}
+	violations := make([]string, 0, 2)
+	if ctx.GasPPM > limits["wind"] {
+		violations = append(violations, "wind")
 	}
-	if legacyExceeded {
-		result := deny("unsafe_environment", "gas concentration or water ingress exceeds the legacy corridor limit")
-		result.IDs = []string{legacyReason}
+	if ctx.WaterLevelCM > limits["wave"] {
+		violations = append(violations, "wave")
+	}
+	if len(violations) > 0 {
+		result := deny("unsafe_environment", "gas concentration or water ingress exceeds the corridor safety limit")
+		result.IDs = violations
 		return result, nil
 	}
 	result := allow("inspection window is safe for planning")
